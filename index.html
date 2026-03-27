@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Split-Flap Clock</title>
+  <style>
+    :root {
+      --bg-top: #191b1e;
+      --bg-bottom: #0d0f12;
+      --panel: #171a1e;
+      --panel-edge: #2a2e33;
+      --frame: #070809;
+      --text: #f0ead8;
+      --text-dim: #c8c1b1;
+      --accent: #f0be58;
+      --shadow: rgba(0, 0, 0, 0.5);
+      --glow: rgba(240, 190, 88, 0.05);
+      --card-width: clamp(2.7rem, 5vw, 4.3rem);
+      --card-height: clamp(4rem, 8vw, 6.2rem);
+      --gap: clamp(0.12rem, 0.45vw, 0.32rem);
+      --radius: 0.42rem;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(255, 255, 255, 0.03), transparent 24%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom) 62%);
+      color: var(--text);
+      font-family: "Arial Narrow", "Franklin Gothic Medium", Arial, sans-serif;
+      letter-spacing: 0.04em;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.015) 50%, transparent 65%),
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.008) 0 1px,
+          transparent 1px 4px
+        );
+      pointer-events: none;
+      mix-blend-mode: soft-light;
+      opacity: 0.32;
+    }
+
+    .display-shell {
+      width: min(94vw, 1200px);
+      padding: clamp(1rem, 2vw, 1.6rem);
+      border-radius: 1.2rem;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 16%),
+        linear-gradient(180deg, #252b31, #0c0e11 18%, #060708 100%);
+      box-shadow:
+        0 40px 90px rgba(0, 0, 0, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+      position: relative;
+    }
+
+    .display-shell::before,
+    .display-shell::after {
+      content: "";
+      position: absolute;
+      left: 1rem;
+      right: 1rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      filter: blur(0.5px);
+    }
+
+    .display-shell::before {
+      top: 0.75rem;
+    }
+
+    .display-shell::after {
+      bottom: 0.75rem;
+    }
+
+    .display-board {
+      border-radius: 0.9rem;
+      padding: clamp(1rem, 2vw, 1.5rem);
+      background:
+        radial-gradient(circle at 50% -20%, rgba(255, 255, 255, 0.035), transparent 30%),
+        linear-gradient(180deg, #1a1e22, #090b0d);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:
+        inset 0 2px 8px rgba(255, 255, 255, 0.025),
+        inset 0 -16px 40px rgba(0, 0, 0, 0.45),
+        0 12px 28px rgba(0, 0, 0, 0.25);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+      padding: 0.8rem 0.9rem;
+      border-radius: 0.8rem;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(0, 0, 0, 0.08)),
+        #121519;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.03),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    }
+
+    .controls label {
+      color: rgba(255, 255, 255, 0.58);
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: clamp(0.66rem, 1vw, 0.84rem);
+      white-space: nowrap;
+    }
+
+    .controls input {
+      flex: 1;
+      min-width: 0;
+      height: 2.7rem;
+      padding: 0 0.9rem;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.58rem;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.015), rgba(0, 0, 0, 0.14)),
+        #0e1114;
+      color: var(--text);
+      font: inherit;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      outline: none;
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.025);
+    }
+
+    .controls input:focus {
+      border-color: rgba(240, 190, 88, 0.45);
+      box-shadow:
+        inset 0 1px 2px rgba(0, 0, 0, 0.45),
+        0 0 0 1px rgba(240, 190, 88, 0.18);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      font-size: clamp(0.64rem, 1.15vw, 0.9rem);
+    }
+
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.18em;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .status-light {
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow:
+        0 0 0.4rem rgba(255, 202, 87, 0.55),
+        0 0 1rem rgba(255, 202, 87, 0.2);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    .rows {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: minmax(5rem, 7rem) 1fr;
+      gap: clamp(0.8rem, 1.8vw, 1.3rem);
+      align-items: center;
+    }
+
+    .label {
+      color: rgba(255, 255, 255, 0.58);
+      text-transform: uppercase;
+      letter-spacing: 0.24em;
+      font-size: clamp(0.7rem, 1vw, 0.9rem);
+      text-align: right;
+    }
+
+    .track {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--gap);
+      align-items: center;
+    }
+
+    .sep {
+      width: clamp(0.7rem, 1.3vw, 1rem);
+      text-align: center;
+      font-size: clamp(1.6rem, 3vw, 2.6rem);
+      color: rgba(255, 255, 255, 0.8);
+      text-shadow: 0 0 10px rgba(255, 255, 255, 0.12);
+      transform: translateY(-0.05em);
+    }
+
+    .splitflap {
+      position: relative;
+      width: var(--card-width);
+      height: var(--card-height);
+      perspective: 900px;
+      border-radius: var(--radius);
+      box-shadow:
+        0 2px 0 rgba(255, 255, 255, 0.025),
+        0 16px 22px rgba(0, 0, 0, 0.32);
+    }
+
+    .splitflap::before {
+      content: "";
+      position: absolute;
+      inset: -0.12rem;
+      border-radius: calc(var(--radius) + 0.12rem);
+      background: linear-gradient(180deg, #343a40, #0a0b0d 20%, #0a0b0d 100%);
+      z-index: 0;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.03),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+    }
+
+    .hinge {
+      position: absolute;
+      inset: calc(50% - 1px) 0 auto 0;
+      height: 2px;
+      z-index: 5;
+      background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.8), rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.8));
+      box-shadow:
+        0 -1px 1px rgba(255, 255, 255, 0.04),
+        0 1px 1px rgba(0, 0, 0, 0.75);
+    }
+
+    .half,
+    .flip-half {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      overflow: hidden;
+      border-left: 1px solid rgba(255, 255, 255, 0.02);
+      border-right: 1px solid rgba(0, 0, 0, 0.55);
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 18%),
+        linear-gradient(180deg, #1f2328, #111419 55%, #0d1014 100%);
+    }
+
+    .top,
+    .flip-top {
+      top: 0;
+      height: 50%;
+      border-top-left-radius: var(--radius);
+      border-top-right-radius: var(--radius);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.65);
+    }
+
+    .bottom,
+    .flip-bottom {
+      bottom: 0;
+      height: 50%;
+      border-bottom-left-radius: var(--radius);
+      border-bottom-right-radius: var(--radius);
+      border-top: 1px solid rgba(255, 255, 255, 0.03);
+      background:
+        linear-gradient(180deg, #0b0d10, #1a1e23 28%, #14181d 100%);
+    }
+
+    .glyph {
+      position: absolute;
+      left: 50%;
+      width: 100%;
+      text-align: center;
+      transform: translateX(-50%);
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text);
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.03),
+        0 0 0.24rem rgba(255, 243, 209, 0.03);
+      font-size: calc(var(--card-height) * 0.76);
+    }
+
+    .top .glyph,
+    .flip-top .glyph {
+      top: 14%;
+    }
+
+    .bottom .glyph,
+    .flip-bottom .glyph {
+      bottom: 14%;
+    }
+
+    .top .glyph,
+    .flip-top .glyph {
+      clip-path: inset(0 0 50% 0);
+    }
+
+    .bottom .glyph,
+    .flip-bottom .glyph {
+      clip-path: inset(50% 0 0 0);
+    }
+
+    .top::after,
+    .bottom::after,
+    .flip-top::after,
+    .flip-bottom::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .top::after,
+    .flip-top::after {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(0, 0, 0, 0.12));
+    }
+
+    .bottom::after,
+    .flip-bottom::after {
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.34), rgba(255, 255, 255, 0.02));
+    }
+
+    .flip-half {
+      z-index: 7;
+      backface-visibility: hidden;
+    }
+
+    .flip-top {
+      transform-origin: bottom center;
+      transform: rotateX(0deg);
+      animation: flipTop 0.32s cubic-bezier(0.35, 0.02, 0.3, 1) forwards;
+      box-shadow: 0 7px 14px rgba(0, 0, 0, 0.25);
+    }
+
+    .flip-bottom {
+      transform-origin: top center;
+      transform: rotateX(90deg);
+      animation: flipBottom 0.34s 0.32s cubic-bezier(0.18, 0.7, 0.3, 1) forwards;
+      box-shadow: 0 -10px 14px rgba(0, 0, 0, 0.24);
+    }
+
+    .card-shadow {
+      position: absolute;
+      inset: 50% 0 auto 0;
+      height: 55%;
+      z-index: 6;
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 70%);
+      opacity: 0;
+      transform-origin: top center;
+      animation: sweepShadow 0.66s ease-out forwards;
+      pointer-events: none;
+    }
+
+    .footer {
+      margin-top: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      color: rgba(255, 255, 255, 0.44);
+      font-size: clamp(0.62rem, 1vw, 0.82rem);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+    }
+
+    .timezone {
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    @keyframes flipTop {
+      0% {
+        transform: rotateX(0deg);
+        filter: brightness(1);
+      }
+      100% {
+        transform: rotateX(-90deg);
+        filter: brightness(0.82);
+      }
+    }
+
+    @keyframes flipBottom {
+      0% {
+        transform: rotateX(90deg);
+        filter: brightness(0.8);
+      }
+      100% {
+        transform: rotateX(0deg);
+        filter: brightness(1);
+      }
+    }
+
+    @keyframes sweepShadow {
+      0% {
+        opacity: 0.35;
+        transform: scaleY(0.12);
+      }
+      100% {
+        opacity: 0;
+        transform: scaleY(1.15);
+      }
+    }
+
+    @keyframes pulse {
+      0%, 100% {
+        transform: scale(1);
+      }
+      50% {
+        transform: scale(0.84);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .label {
+        text-align: left;
+      }
+
+      .header,
+      .controls,
+      .footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .controls {
+        align-items: stretch;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="display-shell">
+    <section class="display-board">
+      <div class="header">
+        <div class="brand">Chrono Flap Terminal</div>
+        <div class="status">
+          <span class="status-light" aria-hidden="true"></span>
+          <span>Live Mechanical Display</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <label for="message-input">Message</label>
+        <input id="message-input" type="text" maxlength="10" placeholder="10 chars max" value="SPLIT FLAP" aria-label="Enter up to 10 characters">
+      </div>
+
+      <div class="rows">
+        <div class="row">
+          <div class="label">Message</div>
+          <div class="track" id="message-row" aria-label="Custom message"></div>
+        </div>
+        <div class="row">
+          <div class="label">Date</div>
+          <div class="track" id="date-row" aria-label="Current date"></div>
+        </div>
+        <div class="row">
+          <div class="label">Time</div>
+          <div class="track" id="time-row" aria-label="Current time"></div>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span id="weekday">Initializing</span>
+        <span class="timezone" id="timezone">Local Time</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const FLIP_DURATION_MS = 660;
+    const MESSAGE_LENGTH = 10;
+
+    function createFlap(initialValue) {
+      const root = document.createElement("div");
+      root.className = "splitflap";
+      root.dataset.value = initialValue;
+
+      const top = document.createElement("div");
+      top.className = "half top";
+      const bottom = document.createElement("div");
+      bottom.className = "half bottom";
+
+      const topGlyph = document.createElement("div");
+      topGlyph.className = "glyph";
+      topGlyph.textContent = initialValue;
+
+      const bottomGlyph = document.createElement("div");
+      bottomGlyph.className = "glyph";
+      bottomGlyph.textContent = initialValue;
+
+      top.appendChild(topGlyph);
+      bottom.appendChild(bottomGlyph);
+      root.appendChild(top);
+      root.appendChild(bottom);
+
+      const hinge = document.createElement("div");
+      hinge.className = "hinge";
+      root.appendChild(hinge);
+
+      root._topGlyph = topGlyph;
+      root._bottomGlyph = bottomGlyph;
+      root._animating = false;
+
+      return root;
+    }
+
+    function createSeparator(text) {
+      const sep = document.createElement("div");
+      sep.className = "sep";
+      sep.textContent = text;
+      sep.setAttribute("aria-hidden", "true");
+      return sep;
+    }
+
+    function ensureTrack(track, template) {
+      if (track.dataset.ready === "true") {
+        return;
+      }
+
+      for (const item of template) {
+        if (item.type === "flap") {
+          track.appendChild(createFlap(item.value));
+        } else {
+          track.appendChild(createSeparator(item.value));
+        }
+      }
+
+      track.dataset.ready = "true";
+    }
+
+    function queueFlip(card, nextValue) {
+      if (card.dataset.value === nextValue) {
+        return;
+      }
+
+      if (card._animating) {
+        card.dataset.pending = nextValue;
+        return;
+      }
+
+      const previousValue = card.dataset.value;
+      card.dataset.value = nextValue;
+      card._animating = true;
+
+      const flipTop = document.createElement("div");
+      flipTop.className = "flip-half flip-top";
+      flipTop.innerHTML = '<div class="glyph"></div>';
+      flipTop.firstChild.textContent = previousValue;
+
+      const flipBottom = document.createElement("div");
+      flipBottom.className = "flip-half flip-bottom";
+      flipBottom.innerHTML = '<div class="glyph"></div>';
+      flipBottom.firstChild.textContent = nextValue;
+
+      const cardShadow = document.createElement("div");
+      cardShadow.className = "card-shadow";
+
+      card.appendChild(flipTop);
+      card.appendChild(flipBottom);
+      card.appendChild(cardShadow);
+
+      setTimeout(() => {
+        card._topGlyph.textContent = nextValue;
+      }, FLIP_DURATION_MS * 0.48);
+
+      setTimeout(() => {
+        card._bottomGlyph.textContent = nextValue;
+      }, FLIP_DURATION_MS * 0.52);
+
+      window.setTimeout(() => {
+        flipTop.remove();
+        flipBottom.remove();
+        cardShadow.remove();
+        card._animating = false;
+
+        if (card.dataset.pending && card.dataset.pending !== card.dataset.value) {
+          const pendingValue = card.dataset.pending;
+          delete card.dataset.pending;
+          queueFlip(card, pendingValue);
+        } else {
+          delete card.dataset.pending;
+        }
+      }, FLIP_DURATION_MS + 30);
+    }
+
+    function applyText(track, text, skipSeparators = true) {
+      const flaps = track.querySelectorAll(".splitflap");
+      let flapIndex = 0;
+
+      for (const char of text) {
+        if (skipSeparators && (char === "-" || char === ":" || char === " ")) {
+          continue;
+        }
+
+        queueFlip(flaps[flapIndex], char);
+        flapIndex += 1;
+      }
+    }
+
+    function buildDateParts(now) {
+      const year = String(now.getFullYear());
+      const month = String(now.getMonth() + 1).padStart(2, "0");
+      const day = String(now.getDate()).padStart(2, "0");
+
+      return [
+        { type: "flap", value: year[0] },
+        { type: "flap", value: year[1] },
+        { type: "flap", value: year[2] },
+        { type: "flap", value: year[3] },
+        { type: "sep", value: "-" },
+        { type: "flap", value: month[0] },
+        { type: "flap", value: month[1] },
+        { type: "sep", value: "-" },
+        { type: "flap", value: day[0] },
+        { type: "flap", value: day[1] }
+      ];
+    }
+
+    function buildTimeParts(now) {
+      const hours = String(now.getHours()).padStart(2, "0");
+      const minutes = String(now.getMinutes()).padStart(2, "0");
+      const seconds = String(now.getSeconds()).padStart(2, "0");
+
+      return [
+        { type: "flap", value: hours[0] },
+        { type: "flap", value: hours[1] },
+        { type: "sep", value: ":" },
+        { type: "flap", value: minutes[0] },
+        { type: "flap", value: minutes[1] },
+        { type: "sep", value: ":" },
+        { type: "flap", value: seconds[0] },
+        { type: "flap", value: seconds[1] }
+      ];
+    }
+
+    function normalizeMessage(value) {
+      return value
+        .toUpperCase()
+        .replace(/[^A-Z0-9 !?.,:+\-]/g, " ")
+        .slice(0, MESSAGE_LENGTH)
+        .padEnd(MESSAGE_LENGTH, " ");
+    }
+
+    function buildMessageParts(text) {
+      return [...text].map((char) => ({ type: "flap", value: char }));
+    }
+
+    function sanitizeMessageInput(input) {
+      const rawValue = input.value;
+      const selectionStart = input.selectionStart ?? rawValue.length;
+      const beforeCursor = rawValue.slice(0, selectionStart);
+      const normalizedValue = normalizeMessage(rawValue);
+      const normalizedCursor = normalizeMessage(beforeCursor).length;
+
+      if (rawValue !== normalizedValue) {
+        input.value = normalizedValue;
+        input.setSelectionRange(normalizedCursor, normalizedCursor);
+      }
+    }
+
+    function updateMeta(now) {
+      const weekday = document.getElementById("weekday");
+      const timezone = document.getElementById("timezone");
+
+      weekday.textContent = now.toLocaleDateString(undefined, {
+        weekday: "long",
+        month: "long",
+        day: "numeric"
+      });
+
+      const zoneName = new Intl.DateTimeFormat(undefined, {
+        timeZoneName: "short"
+      }).formatToParts(now).find((part) => part.type === "timeZoneName")?.value || "Local Time";
+
+      timezone.textContent = zoneName;
+    }
+
+    function syncDisplay() {
+      const now = new Date();
+      const messageInput = document.getElementById("message-input");
+      const normalizedMessage = normalizeMessage(messageInput.value);
+
+      const messageTrack = document.getElementById("message-row");
+      const dateTrack = document.getElementById("date-row");
+      const timeTrack = document.getElementById("time-row");
+      const messageParts = buildMessageParts(normalizedMessage);
+      const dateParts = buildDateParts(now);
+      const timeParts = buildTimeParts(now);
+
+      ensureTrack(messageTrack, messageParts);
+      ensureTrack(dateTrack, dateParts);
+      ensureTrack(timeTrack, timeParts);
+
+      applyText(messageTrack, messageParts.map((part) => part.value).join(""), false);
+      applyText(dateTrack, dateParts.map((part) => part.value).join(""));
+      applyText(timeTrack, timeParts.map((part) => part.value).join(""));
+      updateMeta(now);
+    }
+
+    syncDisplay();
+
+    document.getElementById("message-input").addEventListener("input", (event) => {
+      sanitizeMessageInput(event.target);
+      syncDisplay();
+    });
+
+    const now = new Date();
+    const initialDelay = 1000 - now.getMilliseconds();
+
+    setTimeout(() => {
+      syncDisplay();
+      setInterval(syncDisplay, 1000);
+    }, initialDelay);
+  </script>
+</body>
+</html>
